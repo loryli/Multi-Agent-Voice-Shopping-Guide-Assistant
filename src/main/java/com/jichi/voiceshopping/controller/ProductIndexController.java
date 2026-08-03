@@ -1,4 +1,4 @@
-package com.jichi.voiceshopping.contoller;
+package com.jichi.voiceshopping.controller;
 
 import com.jichi.voiceshopping.entity.FaqEntryEntity;
 import com.jichi.voiceshopping.entity.ProductEntity;

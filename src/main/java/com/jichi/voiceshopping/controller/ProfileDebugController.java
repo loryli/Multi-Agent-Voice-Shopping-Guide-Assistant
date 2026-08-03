@@ -1,4 +1,4 @@
-package com.jichi.voiceshopping.contoller;
+package com.jichi.voiceshopping.controller;
 
 import com.jichi.voiceshopping.memory.ShortTermMemory;
 import com.jichi.voiceshopping.service.UserProfileService;
