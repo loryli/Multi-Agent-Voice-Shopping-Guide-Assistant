@@ -1,5 +1,6 @@
 package com.jichi.voiceshopping.service;
 
+import lombok.extern.slf4j.Slf4j;
 import tools.jackson.databind.ObjectMapper;
 import com.jichi.voiceshopping.entity.SessionStateEntity;
 import com.jichi.voiceshopping.repository.SessionStateRepository;
@@ -14,6 +15,7 @@ import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class SessionStateService {
 
     private final SessionStateRepository repo;
@@ -39,11 +41,16 @@ public class SessionStateService {
         return init;
     }
 
-    @Transactional
+    // SessionStateService.save
+    @Transactional(noRollbackFor = org.springframework.data.redis.RedisConnectionFailureException.class)
     @SneakyThrows
     public void save(SessionStateEntity state) {
-        repo.save(state);
-        syncToRedis(state);
+        repo.save(state);            // 真源：PG 先写，事务内
+        try {
+            syncToRedis(state);       // 缓存：Redis 后写，挂了吞掉
+        } catch (org.springframework.data.redis.RedisConnectionFailureException e) {
+            log.warn("Redis 同步失败，下次 load 会从 PG 重建 sessionId={}", state.getSessionId(), e);
+        }
     }
 
     @SneakyThrows

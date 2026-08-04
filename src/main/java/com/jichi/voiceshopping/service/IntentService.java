@@ -1,5 +1,6 @@
 package com.jichi.voiceshopping.service;
 
+import com.jichi.voiceshopping.agent.AgentMemoryPolicy;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 import com.jichi.voiceshopping.agent.AgentFactory;
@@ -25,6 +26,7 @@ public class IntentService {
     private final ObjectMapper mapper;
     private final ShortTermMemory memory;
     private final IntentCache cache;
+    private final AgentMemoryPolicy memoryPolicy;   // 新增字段
 
     public IntentResult classify(String sessionId, String utterance) {
         // 0) 先查缓存——5 分钟内同一会话说同样的话，跳过 LLM
@@ -35,7 +37,7 @@ public class IntentService {
         }
 
         ReActAgent agent = factory.get(sessionId).intent();
-        agent.getMemory().clear();
+        memoryPolicy.beforeIntentCall(agent);
 
         String history = memory.recent(sessionId, 3).stream()
                 .map(t -> t.role() + ": " + t.text())

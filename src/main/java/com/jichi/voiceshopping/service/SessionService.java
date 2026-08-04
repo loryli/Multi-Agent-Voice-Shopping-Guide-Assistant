@@ -31,4 +31,6 @@ public class SessionService {
     public Long findUserId(String sessionId) {
         return repo.findById(sessionId).map(SessionEntity::getUserId).orElse(null);
     }
+
+
 }

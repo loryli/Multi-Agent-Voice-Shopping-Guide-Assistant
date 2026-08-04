@@ -1,5 +1,6 @@
 package com.jichi.voiceshopping.service;
 
+import com.jichi.voiceshopping.agent.AgentMemoryPolicy;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 import com.jichi.voiceshopping.agent.AgentFactory;
@@ -20,12 +21,15 @@ public class RecommendReasonService {
 
     private final AgentFactory factory;
     private final ObjectMapper mapper;
+    private final AgentMemoryPolicy memoryPolicy;   // 新增字段
 
     public List<RecommendedItem> attachReasons(String sessionId,
                                                String userNeeds,
                                                List<RecommendedItem> products) {
         if (products.isEmpty()) return products;
         ReActAgent agent = factory.get(sessionId).recommend();
+
+        memoryPolicy.beforeRecommendCall(agent);    // ← 新增
 
         Map<String, Object> input = Map.of(
                 "userNeeds", userNeeds,

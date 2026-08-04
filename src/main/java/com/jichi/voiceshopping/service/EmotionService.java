@@ -1,5 +1,6 @@
 package com.jichi.voiceshopping.service;
 
+import com.jichi.voiceshopping.agent.AgentMemoryPolicy;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 import com.jichi.voiceshopping.agent.AgentFactory;
@@ -22,6 +23,7 @@ public class EmotionService {
     private final AgentFactory factory;
     private final SessionMoodDetector moodDetector;
     private final ObjectMapper mapper;
+    private final AgentMemoryPolicy memoryPolicy;   // 新增字段
 
     public EmotionResult wrap(String sessionId, String userUtterance, RecommendResult rec) {
         String mood = moodDetector.detect(sessionId, userUtterance);
@@ -34,6 +36,9 @@ public class EmotionService {
         );
 
         ReActAgent agent = factory.get(sessionId).emotion();
+
+        memoryPolicy.beforeEmotionCall(agent);
+
         try {
             Msg resp = agent.call(Msg.builder()
                     .role(MsgRole.USER)

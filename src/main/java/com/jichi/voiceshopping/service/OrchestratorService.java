@@ -6,6 +6,7 @@ import com.jichi.voiceshopping.entity.ProductEntity;
 import com.jichi.voiceshopping.entity.SessionStateEntity;
 import com.jichi.voiceshopping.event.VoiceEventPublisher;
 import com.jichi.voiceshopping.memory.ShortTermMemory;
+import com.jichi.voiceshopping.memory.TurnSummarizer;
 import com.jichi.voiceshopping.repository.ProductRepository;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
@@ -34,6 +35,7 @@ public class OrchestratorService {
     private final ComplianceChecker compliance;
     private final MeterRegistry metrics;
     private final ProductRepository productRepo;
+    private final TurnSummarizer turnSummarizer;   // ← 新增
 
     @Value("${voice-shopping.perspective.enabled:false}")
     private boolean perspectiveEnabled;
@@ -50,7 +52,7 @@ public class OrchestratorService {
             sessionService.openIfAbsent(sessionId, userId, "HOME_ENTRY");
 
             eventPublisher.publishUserSpoken(sessionId, userId, utterance);
-            memory.append(sessionId, new ShortTermMemory.Turn("USER", null, utterance, System.currentTimeMillis()));
+            //memory.append(sessionId, new ShortTermMemory.Turn("USER", null, utterance, System.currentTimeMillis()));
 
             SessionStateEntity state = stateService.load(sessionId);
             IntentResult intent = intentService.classify(sessionId, utterance);
@@ -72,8 +74,9 @@ public class OrchestratorService {
             // 合规兜底
             result = compliance.ensureCompliant(sessionId, userId, result);
 
+            String summary = turnSummarizer.summarize(utterance, intent.intent(), result.speechText());
             memory.append(sessionId, new ShortTermMemory.Turn(
-                    "ASSISTANT", intent.intent().name(), result.speechText(), System.currentTimeMillis()));
+                    "TURN", intent.intent().name(), summary, System.currentTimeMillis()));
             stateService.save(state);
             return result;
 
