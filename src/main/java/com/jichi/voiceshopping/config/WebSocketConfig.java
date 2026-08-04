@@ -14,6 +14,8 @@ public class WebSocketConfig implements WebSocketConfigurer {
 
     @Override
     public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
-        registry.addHandler(handler, "/ws/voice").setAllowedOriginPatterns("*");
+        registry.addHandler(handler, "/ws/voice")
+                .addInterceptors(new VoiceHandshakeInterceptor())
+                .setAllowedOriginPatterns("*");
     }
 }
