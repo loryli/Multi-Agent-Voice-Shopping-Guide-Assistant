@@ -1,5 +1,9 @@
 target/
 !.mvn/wrapper/maven-wrapper.jar
+
+### Local secrets ###
+application-local.yml
+application-local.*.yml
 !**/src/main/**/target/
 !**/src/test/**/target/
 

@@ -1,10 +1,12 @@
 spring:
+  profiles:
+    active: local
   application:
     name: jc-voice-shopping
   datasource:
-    url: jdbc:postgresql://127.0.0.1:5432/jc_voice_shopping
-    username: postgres
-    password: 
+    url: jdbc:postgresql://${DB_HOST:127.0.0.1}:${DB_PORT:5432}/${DB_NAME:jc_voice_shopping}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:}
     driver-class-name: org.postgresql.Driver
   jpa:
     hibernate:
@@ -17,10 +19,10 @@ spring:
     open-in-view: false
   data:
     redis:
-      host: 127.0.0.1
-      port: 6379
-      #password: 
-      database: 1
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      database: ${REDIS_DATABASE:1}
   cache:
     type: redis
     redis:
@@ -31,26 +33,24 @@ spring:
 # AgentScope + DashScope
 agentscope:
   dashscope:
-    api-key: 
+    api-key: ${DASHSCOPE_API_KEY:}
     model-name: qwen-max
 
 # 项目自定义配置
 voice-shopping:
   llm:
-    main-model: qwen-max            # 主对话模型
-    light-model: qwen-turbo         # 意图/情感等轻量任务
+    main-model: qwen-max
+    light-model: qwen-turbo
   embedding:
     model: text-embedding-v3
     dim: 1024
   vector:
-    # pgvector 跟随 datasource 所在的那个 PG，实例即 DB 里的 vector 扩展
-    # 没有独立的连接参数；默认参数：
     product-topk: 20
     faq-threshold: 0.75
   voice:
     asr-model: paraformer-realtime-v2
     tts-model: cosyvoice-v1
-    tts-voice: longwan           # 音色：温柔女声
+    tts-voice: longwan
   session:
     ttl-minutes: 30
     max-history-turns: 10
@@ -64,7 +64,7 @@ voice-shopping:
 sa-token:
   token-name: Authorization
   token-prefix: Bearer
-  timeout: 2592000              # 30 天
+  timeout: 2592000
   is-concurrent: true
   is-share: false
   is-read-header: true
@@ -89,6 +89,5 @@ logging:
   pattern:
     console: "%d{HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
 
-
 server:
-  port: 8080
+  port: ${SERVER_PORT:8080}
