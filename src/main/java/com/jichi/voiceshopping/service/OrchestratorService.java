@@ -2,6 +2,7 @@ package com.jichi.voiceshopping.service;
 
 import com.jichi.voiceshopping.compliance.ComplianceChecker;
 import com.jichi.voiceshopping.dto.*;
+import com.jichi.voiceshopping.entity.OrderEntity;
 import com.jichi.voiceshopping.entity.ProductEntity;
 import com.jichi.voiceshopping.entity.SessionStateEntity;
 import com.jichi.voiceshopping.event.VoiceEventPublisher;
@@ -36,6 +37,10 @@ public class OrchestratorService {
     private final MeterRegistry metrics;
     private final ProductRepository productRepo;
     private final TurnSummarizer turnSummarizer;   // ← 新增
+    // OrchestratorService 里追加
+    private final PendingOrderStore pendingStore;
+    private final OrderReferenceResolver referenceResolver;
+    private final OrderService orderService;
 
     @Value("${voice-shopping.perspective.enabled:false}")
     private boolean perspectiveEnabled;
@@ -55,6 +60,10 @@ public class OrchestratorService {
             //memory.append(sessionId, new ShortTermMemory.Turn("USER", null, utterance, System.currentTimeMillis()));
 
             SessionStateEntity state = stateService.load(sessionId);
+            // 短路：ORDER_CONFIRM 状态直接走订单分支，不跑 IntentAgent
+            if ("ORDER_CONFIRM".equals(state.getPhase())) {
+                return handleOrderConfirm(sessionId, userId, state, utterance);
+            }
             IntentResult intent = intentService.classify(sessionId, utterance);
             log.info("[Orc] sessionId={} intent={} slots={}", sessionId, intent.intent(), intent.slots());
 
@@ -219,9 +228,47 @@ public class OrchestratorService {
 
     private EmotionResult handleOrderConfirm(String sessionId, Long userId,
                                              SessionStateEntity state, String utterance) {
-        // 完整订单逻辑在订单流转章节补完
-        String speech = "好，鸡哥给你下单（完整下单逻辑后续补）";
-        return new EmotionResult(speech, List.of());
+        // 已经有 pending 单了，判断是 YES 还是 NO
+        PendingOrderStore.PendingOrder pending = pendingStore.get(sessionId);
+        if (pending != null) {
+            if (containsYes(utterance)) {
+                OrderEntity order = orderService.confirm(sessionId);
+                state.setPhase("ENDED");
+                return new EmotionResult(
+                        String.format("下单成功，订单尾号 %s，1-2 天送达。还有想看的吗？",
+                                order.getOrderNo().substring(0, 6)),
+                        List.of());
+            }
+            if (containsNo(utterance)) {
+                orderService.cancel(sessionId);
+                state.setPhase("RECOMMEND");
+                return new EmotionResult("好的，鸡哥没给你下。想再聊点别的还是换款看看？", List.of());
+            }
+            return new EmotionResult("那你是确认要这款还是不要？", List.of());
+        }
+
+        // 没有 pending，新起一个
+        Optional<Long> pidOpt = referenceResolver.resolve(state, utterance);
+        if (pidOpt.isEmpty()) {
+            return new EmotionResult(
+                    "你想要的是刚才推荐的哪一款？可以说第一款、第二款或者商品名。",
+                    List.of());
+        }
+        PendingOrderStore.PendingOrder po = orderService.preview(sessionId, userId, pidOpt.get(), 1);
+        state.setPhase("ORDER_CONFIRM");
+        return new EmotionResult(
+                String.format("好，帮你准备下单：%s，¥%s，一共 %s 元。确认下单吗？",
+                        po.productName(), po.unitPrice(), po.totalAmount()),
+                List.of());
+    }
+
+    private boolean containsYes(String s) {
+        return s != null && (s.contains("确认") || s.contains("可以") || s.contains("就这")
+                || s.contains("对") || s.contains("好") || s.contains("嗯"));
+    }
+    private boolean containsNo(String s) {
+        return s != null && (s.contains("不要") || s.contains("算了") || s.contains("取消")
+                || s.contains("再想想") || s.contains("等下"));
     }
 
     private EmotionResult handleChitchat(String sessionId, Long userId, String utterance) {
