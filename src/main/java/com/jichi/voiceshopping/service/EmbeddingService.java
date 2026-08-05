@@ -5,6 +5,7 @@ import com.alibaba.dashscope.embeddings.TextEmbeddingParam;
 import com.alibaba.dashscope.embeddings.TextEmbeddingResult;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -22,6 +23,8 @@ public class EmbeddingService {
     private final TextEmbedding embedding = new TextEmbedding();
 
     /** 返回 float[]，pgvector Java 客户端要的就是这种类型。 */
+    @Cacheable(value = "embed",
+            key = "T(org.springframework.util.DigestUtils).md5DigestAsHex(#text.getBytes())")
     public float[] embed(String text) {
         try {
             TextEmbeddingParam param = TextEmbeddingParam.builder()

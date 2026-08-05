@@ -16,8 +16,9 @@ public class EmotionDebugController {
     @PostMapping("/emotion")
     public EmotionResult wrap(@RequestParam String sessionId,
                               @RequestBody EmotionDebugReq req) {
-        return emotionService.wrap(sessionId, req.utterance(), req.rec());
+        String userNeeds = req.userNeeds() == null ? "" : req.userNeeds();
+        return emotionService.wrap(sessionId, req.utterance(), userNeeds, req.rec());
     }
 
-    public record EmotionDebugReq(String utterance, RecommendResult rec) {}
+    public record EmotionDebugReq(String utterance, String userNeeds, RecommendResult rec) {}
 }

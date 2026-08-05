@@ -26,9 +26,15 @@ public class IntentService {
     private final ObjectMapper mapper;
     private final ShortTermMemory memory;
     private final IntentCache cache;
-    private final AgentMemoryPolicy memoryPolicy;   // 新增字段
+    private final AgentMemoryPolicy memoryPolicy;
 
     public IntentResult classify(String sessionId, String utterance) {
+        // -1) 极短确认词直接走进程内常量，连 Redis 都省了
+        if (CommonConfirmer.isCommonConfirmer(utterance)) {
+            log.debug("[Intent] 命中 confirmer 短路 sessionId={} utterance={}", sessionId, utterance);
+            return CommonConfirmer.CONFIRMER_INTENT;
+        }
+
         // 0) 先查缓存——5 分钟内同一会话说同样的话，跳过 LLM
         IntentResult cached = cache.get(sessionId, utterance);
         if (cached != null) {
@@ -76,7 +82,9 @@ public class IntentService {
         return result;
     }
 
-    /** LLM 有时会多输出几个字，这里抠出 JSON 部分 */
+    /**
+     * LLM 有时会多输出几个字，这里抠出 JSON 部分
+     */
     private String extractJson(String text) {
         int start = text.indexOf('{');
         int end = text.lastIndexOf('}');

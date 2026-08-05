@@ -23,36 +23,46 @@ public class EmotionService {
     private final AgentFactory factory;
     private final SessionMoodDetector moodDetector;
     private final ObjectMapper mapper;
-    private final AgentMemoryPolicy memoryPolicy;   // 新增字段
+    private final AgentMemoryPolicy memoryPolicy;
 
-    public EmotionResult wrap(String sessionId, String userUtterance, RecommendResult rec) {
+    public EmotionResult wrap(String sessionId, String userUtterance,
+                              String userNeeds, RecommendResult rec) {
         String mood = moodDetector.detect(sessionId, userUtterance);
 
         Map<String, Object> input = Map.of(
                 "userUtterance", userUtterance,
                 "sessionMood", mood,
-                "explanationTone", rec.explanationTone(),
+                "userNeeds", userNeeds,
                 "products", rec.items()
         );
 
         ReActAgent agent = factory.get(sessionId).emotion();
-
-        memoryPolicy.beforeEmotionCall(agent);
-
         try {
             Msg resp = agent.call(Msg.builder()
                     .role(MsgRole.USER)
                     .textContent(mapper.writeValueAsString(input))
                     .build()).block();
 
-            Map<String, Object> parsed = mapper.readValue(extractJson(resp.getTextContent()),
-                    new TypeReference<>() {});
-            String speech = (String) parsed.get("speechText");
+            // prompt 改成纯文本，不再走 JSON 解析；sanitize 兜一下偶发的 ```json``` 包裹
+            String speech = sanitize(resp == null ? null : resp.getTextContent());
+            if (speech == null || speech.isBlank()) {
+                log.warn("EmotionAgent 返回空，降级为模板文案");
+                return new EmotionResult(fallback(rec), rec.items());
+            }
             return new EmotionResult(speech, rec.items());
         } catch (Exception e) {
-            log.warn("EmotionAgent 解析失败，降级为模板文案", e);
+            log.warn("EmotionAgent 调用失败，降级为模板文案", e);
             return new EmotionResult(fallback(rec), rec.items());
         }
+    }
+
+    /** 去掉 ```json ... ``` 之类的 Markdown 包裹，模型偶尔会犯这个毛病 */
+    private static String sanitize(String raw) {
+        if (raw == null) return null;
+        String s = raw.trim();
+        s = s.replaceAll("(?s)^```(?:json|text)?\\s*", "")
+                .replaceAll("(?s)\\s*```$", "");
+        return s.trim();
     }
 
     private String fallback(RecommendResult rec) {
@@ -63,7 +73,7 @@ public class EmotionService {
         int i = 1;
         for (var item : rec.items()) {
             sb.append("第").append(i++).append("款：").append(item.name()).append("，")
-              .append(item.reason() == null ? "" : item.reason()).append("。");
+                    .append(item.reason() == null ? "" : item.reason()).append("。");
         }
         sb.append("你看看选哪个？");
         return sb.toString();

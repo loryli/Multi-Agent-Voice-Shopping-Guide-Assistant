@@ -31,6 +31,6 @@ public class IntentCache {
     }
 
     private String buildKey(String sessionId, String utterance) {
-        return "vs:intent_cache:" + sessionId + ":" + Math.abs(utterance.trim().hashCode());
+        return "vs:intent_cache:" + sessionId + ":" + UtteranceFingerprint.compute(utterance);
     }
 }

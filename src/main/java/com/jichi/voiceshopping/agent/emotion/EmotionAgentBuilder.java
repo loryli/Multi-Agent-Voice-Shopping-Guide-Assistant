@@ -22,6 +22,7 @@ public class EmotionAgentBuilder {
                 .name("emotion_agent")
                 .model(mainModel)
                 .sysPrompt(prompts.load("prompts/emotion.txt"))
+                .sysPrompt(prompts.load("prompts/emotion-merged.txt"))
                 .memory(new InMemoryMemory())
                 .build();
     }
